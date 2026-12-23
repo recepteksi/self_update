@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The install permissions are the app's to declare: a build for Google Play must not (README). -->
+    <application>
+        <receiver android:name=".InstallReceiver" android:exported="false" />
+        <receiver android:name=".ReplacedReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
