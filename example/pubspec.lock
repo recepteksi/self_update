@@ -2,11 +2,12 @@
 # See https://dart.dev/tools/pub/glossary#lockfile
 packages:
   app_host:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../../app_host"
-      relative: true
-    source: path
+      name: app_host
+      sha256: e0a6e5c066468cfd85487b3d5e286335d118149b7d63074224008a5864243d61
+      url: "https://pub.dev"
+    source: hosted
     version: "0.1.0"
   args:
     dependency: transitive
