@@ -13,7 +13,8 @@ final class WebSelfUpdate extends SelfUpdateBackend {
   static void registerWith(Registrar registrar) =>
       SelfUpdateBackend.instance = WebSelfUpdate();
 
-  final Future<HostInfo> _started = AppHost.info();
+  // A moment later: the other plugins are registered then.
+  final Future<HostInfo> _started = Future<HostInfo>.microtask(AppHost.info);
 
   @override
   Future<UpdateAnswer> check(
