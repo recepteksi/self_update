@@ -27,7 +27,7 @@ import kotlin.concurrent.thread
 
 /** Android 7 (oldest supported), 11 and 14, against a small server on this computer. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [24, 30, 34], application = Application::class)
+@Config(sdk = [24, 30, 34, 35], application = Application::class)
 class UpdaterTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val packages get() = shadowOf(app.packageManager)
