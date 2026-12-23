@@ -60,6 +60,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.outputs.upToDateWhen { false }
+                it.maxHeapSize = "3g" // Every Android version is a system of its own in memory.
                 it.extensions.findByType(JacocoTaskExtension::class.java)?.run {
                     isIncludeNoLocationClasses = true // Robolectric loads the classes itself.
                     excludes = listOf("jdk.internal.*")

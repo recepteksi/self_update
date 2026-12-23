@@ -1,5 +1,7 @@
 package dev.recepteksi.self_update
 
+import kotlin.concurrent.thread
+import java.net.ServerSocket
 import android.Manifest
 import android.app.Activity
 import android.app.Application
@@ -34,7 +36,7 @@ import java.lang.reflect.Proxy
 
 /** The answers Dart gets; Google Play is Google's own stand-in for tests. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [24, 30, 34, 35, 36], application = Application::class)
+@Config(sdk = [24, 26, 27, 28, 29, 30, 31, 33, 34, 35, 36], application = Application::class)
 class SelfUpdatePluginTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val packages get() = shadowOf(app.packageManager)
@@ -89,10 +91,10 @@ class SelfUpdatePluginTest {
         assertEquals(FlutterSide.NOTHING, dart.call("sing"))
     }
 
-    private fun check(askStore: Boolean): Any? {
+    private fun check(askStore: Boolean, url: String = "http://127.0.0.1:1/u", force: Boolean = false): Any? {
         val now = dart.call(
             "check",
-            mapOf("url" to "http://127.0.0.1:1/u", "force" to false, "askStore" to askStore, "agent" to "t"),
+            mapOf("url" to url, "force" to force, "askStore" to askStore, "agent" to "t"),
         )
         if (now != FlutterSide.LATER) return now
         for (i in 0 until 500) {
@@ -100,7 +102,7 @@ class SelfUpdatePluginTest {
             if (dart.late.isNotEmpty()) break
             Thread.sleep(10)
         }
-        return dart.late.single()
+        return dart.late.single().also { dart.late.clear() }
     }
 
     @Test
@@ -240,5 +242,32 @@ class SelfUpdatePluginTest {
         val a = Robolectric.buildActivity(NoStore::class.java).setup().get()
         assertTrue(PlayUpdate.open(a))
         assertEquals("play.google.com", opened()!!.data!!.host)
+    }
+
+    @Test
+    fun `somebody who asked is not sent away for a permission, a timer is`() {
+        byApp()
+        packages.setCanRequestPackageInstalls(false)
+        app.applicationInfo.flags = app.applicationInfo.flags or ApplicationInfo.FLAG_DEBUGGABLE
+        ServerSocket(0).use { server ->
+            thread(isDaemon = true) {
+                while (!server.isClosed) try {
+                    server.accept().use { s ->
+                        val request = s.getInputStream().bufferedReader()
+                        while (request.readLine().isNotEmpty()) Unit
+                        s.getOutputStream().write(
+                            "HTTP/1.1 200 OK\r\nContent-Length: ${manifest.length}\r\nConnection: close\r\n\r\n$manifest"
+                                .toByteArray(),
+                        )
+                    }
+                } catch (_: Exception) {}
+            }
+            val url = "http://127.0.0.1:${server.localPort}/u"
+            fun result(force: Boolean) = (check(false, url, force) as Map<*, *>)["result"]
+            // The manifest names no file: the one who goes on fails at that.
+            assertEquals("error", result(force = true))
+            val asks = RuntimeEnvironment.getApiLevel() >= 26
+            assertEquals(if (asks) "needsPermission" else "error", result(force = false))
+        }
     }
 }
