@@ -12,9 +12,9 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION")
                 val confirm = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                try {
+                attempt("the installer's question", Unit) {
                     c.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: Exception) {}
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> Updater.deleteDownloads(c)
             else -> {

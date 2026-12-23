@@ -30,4 +30,22 @@ void main() {
     host.version = '';
     expect((await SelfUpdate.check(any)).result, UpdateResult.error);
   });
+
+  test('the new version comes by loading the page again', () async {
+    AppHostBackend.instance = _Host();
+    int reloads = 0;
+    SelfUpdateBackend.instance = WebSelfUpdate(reload: () => reloads++);
+    expect(await SelfUpdate.openStore(), isTrue);
+    expect(reloads, 1);
+    expect(await SelfUpdate.status(), (byApp: false, canInstall: false));
+    expect(await SelfUpdate.requestPermission(), isFalse);
+  });
+
+  test('a page that never knew its version cannot tell', () async {
+    AppHostBackend.instance = _Host()..version = '';
+    WebSelfUpdate.registerWith(webPluginRegistrar);
+    final UpdateAnswer a =
+        await SelfUpdate.check(Uri.parse('https://example.com/u.json'));
+    expect((a.result, a.why), (UpdateResult.error, 'version.json'));
+  });
 }

@@ -1,3 +1,5 @@
+import org.gradle.testing.jacoco.plugins.JacocoTaskExtension
+
 group = "dev.recepteksi.self_update"
 version = "0.1.0"
 
@@ -48,11 +50,20 @@ android {
         minSdk = 24
     }
 
+    // ./gradlew :self_update:createDebugUnitTestCoverageReport -Pcoverage
+    if (project.hasProperty("coverage")) {
+        buildTypes { getByName("debug") { enableUnitTestCoverage = true } }
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
             all {
                 it.outputs.upToDateWhen { false }
+                it.extensions.findByType(JacocoTaskExtension::class.java)?.run {
+                    isIncludeNoLocationClasses = true // Robolectric loads the classes itself.
+                    excludes = listOf("jdk.internal.*")
+                }
 
                 it.testLogging {
                     events("failed")

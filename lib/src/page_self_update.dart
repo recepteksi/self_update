@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:app_host/app_host.dart';
+import 'package:flutter/foundation.dart';
 
 import 'backend.dart';
 import 'update_answer.dart';
@@ -97,6 +97,7 @@ final class PageSelfUpdate extends SelfUpdateBackend {
         manifest: read,
       );
     } on Exception catch (e) {
+      debugPrint('self_update: $e');
       return _error(e is HttpException ? e.message : '${e.runtimeType}');
     }
   }

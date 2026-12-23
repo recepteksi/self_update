@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Process
 import android.os.UserManager
+import android.util.Log
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -70,6 +71,7 @@ internal object Updater {
             install(c, apk)
             return mapOf("result" to "installing", "version" to name) + extra
         } catch (e: Exception) {
+            Log.w("self_update", "the check failed", e)
             deleteDownloads(c)
             return mapOf("result" to "error", "why" to e.javaClass.simpleName)
         }
@@ -85,36 +87,31 @@ internal object Updater {
     fun canInstall(c: Context): Boolean = declared(c) &&
         (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || c.packageManager.canRequestPackageInstalls())
 
-    private fun declared(c: Context): Boolean = try {
+    private fun declared(c: Context): Boolean = attempt("the own permissions", false) {
         c.packageManager.getPackageInfo(c.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions?.contains(android.Manifest.permission.REQUEST_INSTALL_PACKAGES) == true
-    } catch (_: Exception) {
-        false
     }
 
     private const val PLAY_STORE = "com.android.vending"
 
-    private fun installer(c: Context): String? = try {
+    private fun installer(c: Context): String? = attempt("who installed the app", null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
             c.packageManager.getInstallSourceInfo(c.packageName).installingPackageName
         else @Suppress("DEPRECATION") c.packageManager.getInstallerPackageName(c.packageName)
-    } catch (e: Exception) {
-        null
     }
 
     /**
      * Why the app may not install, as a short code to show, for devices nobody can attach a
-     * computer to: "restricted" (firmware/admin forbids it for good),
-     * "notDeclared", or "op=<mode>" (0 allowed, 1 ignored, 2 errored, 3 default).
+     * computer to: "restricted" (firmware/admin forbids it for good)
+     * or "op=<mode>" (0 allowed, 1 ignored, 2 errored, 3 default).
      */
-    private fun permissionDiagnosis(c: Context): String = try {
+    private fun permissionDiagnosis(c: Context): String = attempt("the install permission", "?") {
         val um = c.getSystemService(UserManager::class.java)
         val restricted = um.hasUserRestriction(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES) ||
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
                 um.hasUserRestriction(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY))
         when {
             restricted -> "restricted"
-            !declared(c) -> "notDeclared"
             else -> {
                 val ops = c.getSystemService(AppOpsManager::class.java)
                 val op = "android:request_install_packages" // AppOpsManager's constant is hidden
@@ -125,8 +122,6 @@ internal object Updater {
                 "op=$mode"
             }
         }
-    } catch (e: Exception) {
-        "?" + e.javaClass.simpleName
     }
 
     private fun fail(apk: File, why: String, extra: Map<String, String>): Map<String, String> {

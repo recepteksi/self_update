@@ -90,11 +90,9 @@ class SelfUpdatePlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
             add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, mine))
         }
         return pages.any {
-            try {
+            attempt("nothing opens $it", false) {
                 a.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 true
-            } catch (_: Exception) {
-                false
             }
         }
     }

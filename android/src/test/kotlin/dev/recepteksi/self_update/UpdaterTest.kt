@@ -8,6 +8,8 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.os.Build
+import android.os.Process
+import android.os.UserManager
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +29,7 @@ import kotlin.concurrent.thread
 
 /** Android 7 (oldest supported), 11 and 14, against a small server on this computer. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [24, 30, 34, 35], application = Application::class)
+@Config(sdk = [24, 30, 34, 35, 36], application = Application::class)
 class UpdaterTest {
     private val app: Application get() = RuntimeEnvironment.getApplication()
     private val packages get() = shadowOf(app.packageManager)
@@ -42,15 +44,19 @@ class UpdaterTest {
         thread(isDaemon = true) {
             while (!server.isClosed) try {
                 server.accept().use { s ->
-                    val path = s.getInputStream().bufferedReader().readLine().split(" ")[1]
+                    // The whole request: closing with some of it unread cuts the answer off (a reset).
+                    val request = s.getInputStream().bufferedReader()
+                    val path = request.readLine().split(" ")[1]
+                    while (request.readLine().isNotEmpty()) Unit
                     asked += path
                     val page = pages[path]
                     val head = when {
                         page == null -> "404 No\r\n"
+                        page == "->" -> "302 Go\r\n"
                         page.startsWith("-> ") -> "302 Go\r\nLocation: ${page.drop(3)}\r\n"
                         else -> "200 OK\r\n"
                     }
-                    val body = page?.takeUnless { it.startsWith("-> ") }.orEmpty()
+                    val body = page?.takeUnless { it.startsWith("->") }.orEmpty()
                     s.getOutputStream().write(
                         "HTTP/1.1 ${head}Content-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray(),
                     )
@@ -155,7 +161,7 @@ class UpdaterTest {
     }
 
     @Test
-    @Config(sdk = [30, 34])
+    @Config(sdk = [28, 30, 34, 36])
     fun `without the permission it says so, and a check by hand tries all the same`() {
         publish(6)
         packages.setCanRequestPackageInstalls(false)
@@ -201,5 +207,74 @@ class UpdaterTest {
         InstallReceiver().onReceive(app, Intent())
         assertFalse(updating())
         assertNull(shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
+    @Config(sdk = [28, 30, 34, 36])
+    fun `a device that forbids installing for good says so, also by hand`() {
+        publish(6)
+        packages.setCanRequestPackageInstalls(false)
+        val users = app.getSystemService(UserManager::class.java)
+        shadowOf(users).setUserRestriction(
+            Process.myUserHandle(), UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES, true,
+        )
+        val r = check(force = true)
+        assertEquals("blocked" to "restricted", r["result"] to r["why"])
+        assertFalse(asked.contains("/a.apk"))
+    }
+
+    @Test
+    fun `a file with nothing published yet is no error`() {
+        pages["/u.json"] = " "
+        assertEquals("none", check()["result"])
+        pages["/u.json"] = """{"rule": "x"}"""
+        assertEquals("none", check()["result"])
+        assertTrue(check()["manifest"]!!.contains("rule"))
+    }
+
+    @Test
+    fun `a page that is no manifest, or names no file, is an error`() {
+        pages["/u.json"] = "<html>please sign in</html>"
+        assertEquals("error" to "JSONException", check().let { it["result"] to it["why"] })
+        pages["/u.json"] = """{"versionCode": 6}"""
+        assertEquals("error", check()["result"])
+        assertEquals(emptyList<String>(), leftovers())
+    }
+
+    @Test
+    fun `redirects that never end, or lead nowhere, are an error`() {
+        pages["/round"] = "-> /round"
+        assertEquals("error", Updater.check(app, "$site/round", false, "test")["result"])
+        assertEquals("six and no more", 6, asked.count { it == "/round" })
+        pages["/lost"] = "->"
+        assertEquals("error", Updater.check(app, "$site/lost", false, "test")["result"])
+    }
+
+    @Test
+    fun `a file that is no APK, or no newer one, is never installed`() {
+        publish(6)
+        packages.setPackageArchiveInfo(File(app.cacheDir, "update.apk").path, null)
+        assertEquals("not an APK", check()["why"])
+        publish(6)
+        packages.setPackageArchiveInfo(
+            File(app.cacheDir, "update.apk").path,
+            PackageInfo().apply {
+                packageName = app.packageName
+                @Suppress("DEPRECATION")
+                versionCode = 5
+            },
+        )
+        assertEquals("wrong APK", check()["why"])
+        assertFalse(updating())
+    }
+
+    @Test
+    fun `the checksum may be missing or in capitals, the name too`() {
+        publish(6, sum = sha(apk).uppercase())
+        assertEquals("installing", check()["result"])
+        publish(6, sum = "")
+        assertEquals("installing", check()["result"])
+        pages["/u.json"] = """{"versionCode": 6, "apk": "$site/a.apk"}"""
+        assertEquals("6", check()["version"])
     }
 }

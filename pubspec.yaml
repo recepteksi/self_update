@@ -1,6 +1,6 @@
 name: self_update
 description: Keep an app up to date from your own server. Android installs the verified APK or asks Play; other platforms find the newer version and open its page.
-version: 0.1.0
+version: 0.1.1
 repository: https://github.com/recepteksi/self_update
 issue_tracker: https://github.com/recepteksi/self_update/issues
 topics:

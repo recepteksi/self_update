@@ -63,9 +63,10 @@ build, and any copy Play installed, only asks Play.
 - The app is closed while it is replaced: do not check while the user is in the middle of something.
 
 ## Tested
-Android 14 on a TV emulator: found, downloaded, verified, installed and opened again; unit tests on
-Android 7, 11, 14 and 15. Play's own answer has not been tried with a real newer version. Windows and
-Linux only with stand-ins for the system, not yet on real machines.
+Every push runs all tests on Linux, Windows, macOS, a browser and Android 7 to 16, and fails when a line of
+Dart, Kotlin or Swift was not run. (Browser code cannot be measured; it has a test for each way through it.)
+Also by hand: a TV emulator with Android 14: found, downloaded, verified, installed and opened again. Google Play is
+Google's own stand-in in the tests; its real answer to a real newer version has not been seen yet.
 
 ## Example
 [`example/`](example) is a small app to run and copy from.

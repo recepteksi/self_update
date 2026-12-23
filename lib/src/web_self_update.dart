@@ -9,9 +9,15 @@ import 'update_answer.dart';
 /// longer the one it started with, loading it again brings the new version.
 /// The manifest is not read.
 final class WebSelfUpdate extends SelfUpdateBackend {
+  /// [reload] is for tests.
+  WebSelfUpdate({void Function()? reload})
+      : _reload = reload ?? (() => web.window.location.reload());
+
   /// Called by Flutter.
   static void registerWith(Registrar registrar) =>
       SelfUpdateBackend.instance = WebSelfUpdate();
+
+  final void Function() _reload;
 
   // A moment later: the other plugins are registered then.
   final Future<HostInfo> _started = Future<HostInfo>.microtask(AppHost.info);
@@ -45,7 +51,7 @@ final class WebSelfUpdate extends SelfUpdateBackend {
 
   @override
   Future<bool> openStore() async {
-    web.window.location.reload();
+    _reload();
     return true;
   }
 }

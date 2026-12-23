@@ -1,0 +1,83 @@
+name: Tests
+
+# Every test on every system, on every push. The last job joins what they ran and fails when a
+# line of the library was run by none of them.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Dart on Linux, browser, Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+      - run: dart format --output=none --set-exit-if-changed lib test tool
+      - run: flutter analyze
+      - run: flutter test --coverage
+      # Flutter cannot measure browser code: test/web_test.dart has a test for each way through it.
+      - run: flutter test --platform chrome test/web_test.dart
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: flutter build apk --debug --config-only
+        working-directory: example
+      - run: ./gradlew -q :self_update:createDebugUnitTestCoverageReport -Pcoverage
+        working-directory: example/android
+      - run: cp example/build/self_update/reports/coverage/test/debug/report.xml coverage/android.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: coverage
+          if-no-files-found: error
+
+  windows:
+    name: Dart on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --coverage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: coverage/lcov.info
+          if-no-files-found: error
+
+  complete:
+    name: Every line was run
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1
+      - uses: actions/download-artifact@v5
+        with:
+          path: reports
+      # Listed: browser code (see above) and files without a line to run.
+      - run: >-
+          dart tool/coverage.dart reports
+          lib/self_update.dart
+          lib/src/web_self_update.dart

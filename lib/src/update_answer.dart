@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 /// How a check ended.
 enum UpdateResult {
   /// This is the newest version.
@@ -46,10 +48,12 @@ final class UpdateAnswer {
       );
 
   static Map<String, Object?> _read(String? text) {
+    if (text == null) return const <String, Object?>{};
     try {
-      final Object? m = jsonDecode(text ?? '');
+      final Object? m = jsonDecode(text);
       return m is Map<String, Object?> ? m : const <String, Object?>{};
-    } on FormatException {
+    } on FormatException catch (e) {
+      debugPrint('self_update: the manifest is no JSON: $e');
       return const <String, Object?>{};
     }
   }
