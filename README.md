@@ -4,10 +4,8 @@ Keeps an app up to date without a store: TVs, car units, boards, anything instal
 same app from Google Play is updated by Play.
 
 ## Install
-```yaml
-dependencies:
-  self_update:
-    git: https://github.com/recepteksi/self_update.git
+```sh
+flutter pub add self_update
 ```
 ```dart
 import 'package:self_update/self_update.dart';
@@ -63,6 +61,11 @@ build, and any copy Play installed, only asks Play.
 - To open the app again after its own update, use `open_on_wake` with
   `AFTER_UPDATE` = `self_update/updating`.
 - The app is closed while it is replaced: do not check while the user is in the middle of something.
+
+## Tested
+Android 14 on a TV emulator: found, downloaded, verified, installed and opened again; unit tests on
+Android 7, 11, 14 and 15. Play's own answer has not been tried with a real newer version. Windows and
+Linux only with stand-ins for the system, not yet on real machines.
 
 ## Example
 [`example/`](example) is a small app to run and copy from.

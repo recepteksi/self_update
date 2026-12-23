@@ -2,7 +2,7 @@ name: self_update
 description: Keep an app up to date from your own server. Android installs the verified APK or asks Play; other platforms find the newer version and open its page.
 version: 0.1.0
 repository: https://github.com/recepteksi/self_update
-publish_to: none # not on pub.dev yet
+issue_tracker: https://github.com/recepteksi/self_update/issues
 topics:
   - update
   - apk
@@ -15,8 +15,7 @@ environment:
   flutter: '>=3.27.0'
 
 dependencies:
-  app_host:
-    git: https://github.com/recepteksi/app_host.git
+  app_host: ^0.1.0
   flutter:
     sdk: flutter
   flutter_web_plugins:
