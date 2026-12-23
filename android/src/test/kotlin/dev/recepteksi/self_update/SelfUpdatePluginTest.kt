@@ -204,4 +204,41 @@ class SelfUpdatePluginTest {
         ReplacedReceiver().onReceive(app, Intent("something else"))
         assertTrue(File(app.cacheDir, "update.apk").exists())
     }
+
+    @Test
+    fun `an update Play already began is still one, and one it will not show opens the page`() {
+        attach()
+        play.setUpdateAvailable(9, AppUpdateType.FLEXIBLE)
+        assertEquals("inStore", ask(read)["result"])
+        assertEquals(true, dart.call("openStore"))
+        assertFalse(play.isImmediateFlowVisible)
+        assertEquals("market", opened()!!.data!!.scheme)
+
+        play.setUpdateNotAvailable()
+        assertEquals("none", ask(read)["result"])
+        assertEquals(true, dart.call("openStore"))
+        assertEquals("market", opened()!!.data!!.scheme)
+
+        play.setUpdateAvailable(9, AppUpdateType.IMMEDIATE)
+        ask(read)
+        dart.call("openStore")
+        play.userAcceptsUpdate()
+        play.downloadStarts()
+        assertEquals("inStore", ask(read)["result"])
+    }
+
+    /** A TV without the Play Store app, but with a browser. */
+    class NoStore : Activity() {
+        override fun startActivity(i: Intent) {
+            if (i.data?.scheme == "market") throw android.content.ActivityNotFoundException()
+            super.startActivity(i)
+        }
+    }
+
+    @Test
+    fun `without the Play Store app its web page opens`() {
+        val a = Robolectric.buildActivity(NoStore::class.java).setup().get()
+        assertTrue(PlayUpdate.open(a))
+        assertEquals("play.google.com", opened()!!.data!!.host)
+    }
 }

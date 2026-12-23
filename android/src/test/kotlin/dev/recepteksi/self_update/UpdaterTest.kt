@@ -277,4 +277,41 @@ class UpdaterTest {
         pages["/u.json"] = """{"versionCode": 6, "apk": "$site/a.apk"}"""
         assertEquals("6", check()["version"])
     }
+
+    @Test
+    fun `https is asked in a finished app too, http is not`() {
+        debuggable(false)
+        publish(6)
+        check()
+        assertTrue(asked.isEmpty())
+        val r = Updater.check(app, "https://127.0.0.1:1/u.json", false, "test")
+        assertEquals("asked, nobody there", "ConnectException", r["why"])
+    }
+
+    @Test
+    fun `an app that declares no permission at all does not update itself`() {
+        packages.getInternalMutablePackageInfo(app.packageName).requestedPermissions = null
+        publish(6)
+        assertEquals("none", check(force = true)["result"])
+        assertFalse(Updater.canInstall(app))
+    }
+
+    @Test
+    @Config(sdk = [30, 34, 36])
+    fun `a ban for all users of the device says so too`() {
+        publish(6)
+        packages.setCanRequestPackageInstalls(false)
+        shadowOf(app.getSystemService(UserManager::class.java)).setUserRestriction(
+            Process.myUserHandle(), UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY, true,
+        )
+        assertEquals("blocked", check()["result"])
+    }
+
+    @Test
+    fun `a download that cannot take its place is an error, not an install`() {
+        publish(6)
+        File(app.cacheDir, "update.apk/in the way").mkdirs()
+        assertEquals("error", check()["result"])
+        assertFalse(updating())
+    }
 }
