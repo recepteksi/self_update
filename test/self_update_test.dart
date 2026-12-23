@@ -64,4 +64,21 @@ void main() {
     expect(await SelfUpdate.openStore(), isFalse);
     expect(calls, isEmpty);
   });
+
+  test('nobody asked, so nothing is forced', () async {
+    answer = <String, String>{'result': 'none'};
+    await SelfUpdate.check(url);
+    expect((calls.single.arguments as Map<Object?, Object?>)['force'], isFalse);
+  });
+
+  test('without an answer nothing may be installed and nothing opened',
+      () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            const MethodChannel('self_update'), (_) async => null);
+    expect(await SelfUpdate.status(), (byApp: false, canInstall: false));
+    expect(await SelfUpdate.requestPermission(), isFalse);
+    expect(await SelfUpdate.openStore(), isFalse);
+    expect((await SelfUpdate.check(url)).result, UpdateResult.error);
+  });
 }

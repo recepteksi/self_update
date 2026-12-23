@@ -148,6 +148,10 @@ void main() {
   test('versions are numbers, not text', () {
     expect(isNewer('1.10.0', '1.9.9'), isTrue);
     expect(isNewer('1.9', '1.9.0'), isFalse);
+    expect(isNewer('1.9.0', '1.9'), isFalse);
+    expect(isNewer('1.9.1', '1.9'), isTrue);
+    expect(isNewer('1.9', '1.9.1'), isFalse);
+    expect(isNewer('1.9', '1.8.7'), isTrue);
     expect(isNewer('1.9.0+12', '1.9.0+3'), isFalse);
     expect(isNewer('2.0.0-beta', '1.9.9'), isTrue);
   });
